@@ -14,6 +14,7 @@ import streamlit as st
 from google.adk.runners import Runner
 from google.adk.sessions import InMemorySessionService
 from google.genai import types
+from google.genai.errors import ClientError
 
 from config.settings import settings
 from critics_cut.agents.director import root_agent
@@ -53,7 +54,7 @@ with st.sidebar:
         help="Enter your Google AI Studio API key.",
     )
     if api_key_input:
-        os.environ["GOOGLE_API_KEY"] = api_key_input
+        os.environ["GOOGLE_API_KEY"] = api_key_input.strip()
 
     st.divider()
     st.subheader("Session Context")
@@ -109,12 +110,15 @@ if prompt := st.chat_input("Ask for film analysis, streaming info, or manage you
 
     with st.chat_message("assistant"):
         placeholder = st.empty()
-        reply = asyncio.run(
-            stream_agent_response(
-                st.session_state.user_id,
-                st.session_state.session_id,
-                prompt,
-                placeholder,
+        try:
+            reply = asyncio.run(
+                stream_agent_response(
+                    st.session_state.user_id,
+                    st.session_state.session_id,
+                    prompt,
+                    placeholder,
+                )
             )
-        )
-        st.session_state.messages.append({"role": "assistant", "content": reply})
+            st.session_state.messages.append({"role": "assistant", "content": reply})
+        except ClientError as exc:
+            st.error(f"Gemini API Error ({exc.code}): {exc.message}")
