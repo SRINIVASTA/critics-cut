@@ -1,4 +1,14 @@
+import os
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+# Sync Streamlit Cloud secrets into os.environ so pydantic-settings and Google ADK both see them
+try:
+    import streamlit as st
+    for key, value in st.secrets.items():
+        if isinstance(value, str) and key not in os.environ:
+            os.environ[key] = value
+except Exception:
+    pass
 
 
 class Settings(BaseSettings):
@@ -6,11 +16,10 @@ class Settings(BaseSettings):
 
     app_name: str = "critics_cut"
     environment: str = "production"
-    google_api_key: str
+    google_api_key: str = ""
     director_model: str = "gemini-2.5-pro"
     worker_model: str = "gemini-2.5-flash"
 
-    # Enterprise infrastructure endpoints (with local fallbacks for dev)
     mcp_sse_url: str = ""
     redis_url: str = ""
     api_bearer_token: str = "enterprise-dev-token"
