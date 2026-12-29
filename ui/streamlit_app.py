@@ -14,7 +14,7 @@ import streamlit as st
 from google.adk.runners import Runner
 from google.adk.sessions import InMemorySessionService
 from google.genai import types
-from google.genai.errors import ClientError
+from google.genai.errors import APIError
 
 from config.settings import settings
 from critics_cut.agents.director import root_agent
@@ -120,5 +120,6 @@ if prompt := st.chat_input("Ask for film analysis, streaming info, or manage you
                 )
             )
             st.session_state.messages.append({"role": "assistant", "content": reply})
-        except ClientError as exc:
+        except APIError as exc:
             st.error(f"Gemini API Error ({exc.code}): {exc.message}")
+            st.info("Tip: If you see a 503 'high demand' error, wait 3 seconds and resend your message.")
