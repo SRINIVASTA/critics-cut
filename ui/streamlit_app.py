@@ -1,3 +1,4 @@
+import os
 import sys
 from pathlib import Path
 
@@ -43,6 +44,18 @@ if "messages" not in st.session_state:
     st.session_state.messages = []
 
 with st.sidebar:
+    st.subheader("🔑 API Authentication")
+    api_key_input = st.text_input(
+        "Google Gemini API Key",
+        value=os.environ.get("GOOGLE_API_KEY", settings.google_api_key),
+        type="password",
+        placeholder="AIzaSy...",
+        help="Enter your Google AI Studio API key.",
+    )
+    if api_key_input:
+        os.environ["GOOGLE_API_KEY"] = api_key_input
+
+    st.divider()
     st.subheader("Session Context")
     st.text_input("User ID", key="user_id")
     st.caption(f"Session: `{st.session_state.session_id[:8]}...`")
@@ -86,6 +99,10 @@ async def stream_agent_response(user_id: str, session_id: str, prompt: str, plac
 
 
 if prompt := st.chat_input("Ask for film analysis, streaming info, or manage your watchlist..."):
+    if not os.environ.get("GOOGLE_API_KEY"):
+        st.warning("Please enter your Google Gemini API Key in the sidebar first.")
+        st.stop()
+
     st.session_state.messages.append({"role": "user", "content": prompt})
     with st.chat_message("user"):
         st.markdown(prompt)
