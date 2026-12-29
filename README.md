@@ -85,6 +85,10 @@ critics-cut/
 │       ├── prompts/               # Decoupled YAML system instructions
 │       ├── security/              # 3-layer ADK callbacks & regex security policies
 │       └── tools/                 # ToolContext watchlist & remote MCP registry
+├── tests/
+│   └── unit/
+│       ├── test_security.py       # Unit tests for 3-layer guardrails & PII policies
+│       └── test_watchlist.py      # Unit tests for Pydantic watchlist CRUD & ratings
 ├── ui/
 │   └── streamlit_app.py           # Main Streamlit Cloud web interface
 ├── pyproject.toml                 # Package metadata & dev dependencies
