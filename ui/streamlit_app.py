@@ -17,25 +17,10 @@ from google.genai import types
 from google.genai.errors import APIError
 
 from config.settings import settings
-from critics_cut.agents.director import root_agent
+from critics_cut.agents.director import create_director_agent
 
 st.set_page_config(page_title="Critic's Cut | Enterprise Film AI", page_icon="🎬", layout="wide")
 st.title("🎬 Critic's Cut — Enterprise Film Intelligence")
-
-
-@st.cache_resource
-def get_adk_runtime() -> tuple[Runner, InMemorySessionService]:
-    """Initialize ADK Runner and SessionService once across Streamlit reruns."""
-    session_service = InMemorySessionService()
-    runner = Runner(
-        agent=root_agent,
-        app_name=settings.app_name,
-        session_service=session_service,
-    )
-    return runner, session_service
-
-
-runner, session_service = get_adk_runtime()
 
 if "session_id" not in st.session_state:
     st.session_state.session_id = str(uuid.uuid4())
@@ -56,6 +41,20 @@ with st.sidebar:
     if api_key_input:
         os.environ["GOOGLE_API_KEY"] = api_key_input.strip()
 
+    st.subheader("🤖 Model Selection")
+    selected_model = st.selectbox(
+        "Active Gemini Model",
+        options=[
+            "gemini-3.5-flash-lite",
+            "gemini-4-hydrogen",
+            "gemini-3.8-flash",
+            "gemini-3.6-flash",
+            "gemini-3.1-flash-lite",
+        ],
+        index=0,
+        help="Switch models instantly if one experiences temporary 503 high demand.",
+    )
+
     st.divider()
     st.subheader("Session Context")
     st.text_input("User ID", key="user_id")
@@ -65,10 +64,29 @@ with st.sidebar:
         st.session_state.messages = []
         st.rerun()
 
+@st.cache_resource
+def get_shared_session_service() -> InMemorySessionService:
+    """Keep user session state alive even if you switch models mid-conversation."""
+    return InMemorySessionService()
+
+@st.cache_resource
+def get_adk_runner(model_name: str) -> Runner:
+    """Build and cache a Runner for the selected Gemini model."""
+    settings.director_model = model_name
+    settings.worker_model = model_name
+    agent = create_director_agent()
+    return Runner(
+        agent=agent,
+        app_name=settings.app_name,
+        session_service=get_shared_session_service(),
+    )
+
+session_service = get_shared_session_service()
+runner = get_adk_runner(selected_model)
+
 for msg in st.session_state.messages:
     with st.chat_message(msg["role"]):
         st.markdown(msg["content"])
-
 
 async def stream_agent_response(user_id: str, session_id: str, prompt: str, placeholder) -> str:
     session = await session_service.get_session(
@@ -98,7 +116,6 @@ async def stream_agent_response(user_id: str, session_id: str, prompt: str, plac
 
     return full_reply
 
-
 if prompt := st.chat_input("Ask for film analysis, streaming info, or manage your watchlist..."):
     if not os.environ.get("GOOGLE_API_KEY"):
         st.warning("Please enter your Google Gemini API Key in the sidebar first.")
@@ -122,4 +139,4 @@ if prompt := st.chat_input("Ask for film analysis, streaming info, or manage you
             st.session_state.messages.append({"role": "assistant", "content": reply})
         except APIError as exc:
             st.error(f"Gemini API Error ({exc.code}): {exc.message}")
-            st.info("Tip: If you see a 503 'high demand' error, wait 3 seconds and resend your message.")
+            st.info("Tip: Switch to another model in the sidebar dropdown and resend your message.")
