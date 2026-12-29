@@ -23,9 +23,9 @@ class Settings(BaseSettings):
     environment: str = "production"
     google_api_key: str = ""
 
-    # Use gemini-2.5-flash for reliable free-tier quota & low latency
-    director_model: str = "gemini-2.5-flash"
-    worker_model: str = "gemini-2.5-flash"
+    # Active Gemini model recommended by Google AI Studio
+    director_model: str = "gemini-3.8-flash"
+    worker_model: str = "gemini-3.8-flash"
 
     # Optional enterprise integrations (leave empty "" for built-in fallbacks)
     mcp_sse_url: str = ""
