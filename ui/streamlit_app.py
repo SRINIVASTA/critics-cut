@@ -102,17 +102,37 @@ async def stream_agent_response(user_id: str, session_id: str, prompt: str, plac
 
     user_content = types.Content(role="user", parts=[types.Part(text=prompt)])
     full_reply = ""
+    actions_taken: list[str] = []
 
-    async for event in runner.run_async(
-        user_id=user_id,
-        session_id=session_id,
-        new_message=user_content,
-    ):
-        if event.content and event.content.parts:
+    with st.status("Director coordinating subagents...", expanded=False) as status:
+        async for event in runner.run_async(
+            user_id=user_id,
+            session_id=session_id,
+            new_message=user_content,
+        ):
+            if not event.content or not event.content.parts:
+                continue
             for part in event.content.parts:
-                if part.text:
+                # Skip internal thinking tokens
+                if getattr(part, "thought", False):
+                    continue
+                if getattr(part, "function_call", None):
+                    fn_name = part.function_call.name
+                    actions_taken.append(f"`{event.author}` → `{fn_name}()`")
+                    status.write(f"Executing: `{event.author}` → `{fn_name}()`")
+                elif part.text:
                     full_reply = part.text
                     placeholder.markdown(full_reply)
+
+        status.update(label="Completed", state="complete", expanded=False)
+
+    if not full_reply.strip():
+        full_reply = (
+            f"Completed actions: {', '.join(actions_taken)}."
+            if actions_taken
+            else "Request processed."
+        )
+        placeholder.markdown(full_reply)
 
     return full_reply
 
