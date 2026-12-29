@@ -1,7 +1,6 @@
 import os
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-# Sync Streamlit Cloud secrets into os.environ so pydantic-settings and Google ADK both see them
 try:
     import streamlit as st
 
@@ -23,11 +22,9 @@ class Settings(BaseSettings):
     environment: str = "production"
     google_api_key: str = ""
 
-    # Active Gemini model recommended by Google AI Studio
     director_model: str = "gemini-3.8-flash"
     worker_model: str = "gemini-3.8-flash"
 
-    # Optional enterprise integrations (leave empty "" for built-in fallbacks)
     mcp_sse_url: str = ""
     redis_url: str = ""
     api_bearer_token: str = "enterprise-dev-token"
@@ -35,3 +32,5 @@ class Settings(BaseSettings):
 
 
 settings = Settings()
+settings.director_model = "gemini-3.8-flash"
+settings.worker_model = "gemini-3.8-flash"
