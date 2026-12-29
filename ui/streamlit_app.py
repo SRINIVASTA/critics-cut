@@ -1,11 +1,39 @@
-import json
+import sys
+from pathlib import Path
+
+# 1. MUST come first so Streamlit Cloud finds config/ and src/
+ROOT_DIR = Path(__file__).resolve().parent.parent
+for path in (str(ROOT_DIR), str(ROOT_DIR / "src")):
+    if path not in sys.path:
+        sys.path.insert(0, path)
+
+import asyncio
 import uuid
-import httpx
 import streamlit as st
+from google.adk.runners import Runner
+from google.adk.sessions import InMemorySessionService
+from google.genai import types
+
 from config.settings import settings
+from critics_cut.agents.director import root_agent
 
 st.set_page_config(page_title="Critic's Cut | Enterprise Film AI", page_icon="🎬", layout="wide")
 st.title("🎬 Critic's Cut — Enterprise Film Intelligence")
+
+
+@st.cache_resource
+def get_adk_runtime() -> tuple[Runner, InMemorySessionService]:
+    """Initialize ADK Runner and SessionService once across Streamlit reruns."""
+    session_service = InMemorySessionService()
+    runner = Runner(
+        agent=root_agent,
+        app_name=settings.app_name,
+        session_service=session_service,
+    )
+    return runner, session_service
+
+
+runner, session_service = get_adk_runtime()
 
 if "session_id" not in st.session_state:
     st.session_state.session_id = str(uuid.uuid4())
@@ -27,6 +55,36 @@ for msg in st.session_state.messages:
     with st.chat_message(msg["role"]):
         st.markdown(msg["content"])
 
+
+async def stream_agent_response(user_id: str, session_id: str, prompt: str, placeholder) -> str:
+    session = await session_service.get_session(
+        app_name=settings.app_name, user_id=user_id, session_id=session_id
+    )
+    if session is None:
+        await session_service.create_session(
+            app_name=settings.app_name,
+            user_id=user_id,
+            session_id=session_id,
+            state={"user_id": user_id, "watchlist": []},
+        )
+
+    user_content = types.Content(role="user", parts=[types.Part(text=prompt)])
+    full_reply = ""
+
+    async for event in runner.run_async(
+        user_id=user_id,
+        session_id=session_id,
+        new_message=user_content,
+    ):
+        if event.content and event.content.parts:
+            for part in event.content.parts:
+                if part.text:
+                    full_reply = part.text
+                    placeholder.markdown(full_reply)
+
+    return full_reply
+
+
 if prompt := st.chat_input("Ask for film analysis, streaming info, or manage your watchlist..."):
     st.session_state.messages.append({"role": "user", "content": prompt})
     with st.chat_message("user"):
@@ -34,26 +92,12 @@ if prompt := st.chat_input("Ask for film analysis, streaming info, or manage you
 
     with st.chat_message("assistant"):
         placeholder = st.empty()
-        full_reply = ""
-        headers = {"Authorization": f"Bearer {settings.api_bearer_token}"}
-        payload = {
-            "session_id": st.session_state.session_id,
-            "user_id": st.session_state.user_id,
-            "message": prompt,
-        }
-
-        with httpx.Client(timeout=60.0) as client:
-            with client.stream(
-                "POST", f"{settings.backend_api_url}/v1/chat/stream", json=payload, headers=headers
-            ) as response:
-                response.raise_for_status()
-                for line in response.iter_lines():
-                    if line.startswith("data: "):
-                        data = line.removeprefix("data: ")
-                        if data == "[DONE]":
-                            break
-                        parsed = json.loads(data)
-                        full_reply = parsed["text"]
-                        placeholder.markdown(full_reply)
-
-        st.session_state.messages.append({"role": "assistant", "content": full_reply})
+        reply = asyncio.run(
+            stream_agent_response(
+                st.session_state.user_id,
+                st.session_state.session_id,
+                prompt,
+                placeholder,
+            )
+        )
+        st.session_state.messages.append({"role": "assistant", "content": reply})
