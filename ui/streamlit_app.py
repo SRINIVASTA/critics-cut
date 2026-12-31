@@ -45,9 +45,9 @@ with st.sidebar:
     selected_model = st.selectbox(
         "Active Gemini Model",
         options=[
-            "gemini-3.5-flash-lite",
-            "gemini-4-hydrogen",
             "gemini-3.8-flash",
+            "gemini-4-hydrogen",
+            "gemini-3.5-flash-lite",
             "gemini-3.6-flash",
             "gemini-3.1-flash-lite",
         ],
@@ -64,10 +64,12 @@ with st.sidebar:
         st.session_state.messages = []
         st.rerun()
 
+
 @st.cache_resource
 def get_shared_session_service() -> InMemorySessionService:
     """Keep user session state alive even if you switch models mid-conversation."""
     return InMemorySessionService()
+
 
 @st.cache_resource
 def get_adk_runner(model_name: str) -> Runner:
@@ -81,12 +83,14 @@ def get_adk_runner(model_name: str) -> Runner:
         session_service=get_shared_session_service(),
     )
 
+
 session_service = get_shared_session_service()
 runner = get_adk_runner(selected_model)
 
 for msg in st.session_state.messages:
     with st.chat_message(msg["role"]):
         st.markdown(msg["content"])
+
 
 async def stream_agent_response(user_id: str, session_id: str, prompt: str, placeholder) -> str:
     session = await session_service.get_session(
@@ -121,8 +125,13 @@ async def stream_agent_response(user_id: str, session_id: str, prompt: str, plac
                     actions_taken.append(f"`{event.author}` → `{fn_name}()`")
                     status.write(f"Executing: `{event.author}` → `{fn_name}()`")
                 elif part.text:
-                    full_reply = part.text
-                    placeholder.markdown(full_reply)
+                    if event.author in (settings.app_name, "critics_cut_director"):
+                        full_reply = (
+                            f"{full_reply}\n\n{part.text}".strip()
+                            if full_reply and part.text not in full_reply
+                            else part.text
+                        )
+                        placeholder.markdown(full_reply)
 
         status.update(label="Completed", state="complete", expanded=False)
 
@@ -135,6 +144,7 @@ async def stream_agent_response(user_id: str, session_id: str, prompt: str, plac
         placeholder.markdown(full_reply)
 
     return full_reply
+
 
 if prompt := st.chat_input("Ask for film analysis, streaming info, or manage your watchlist..."):
     if not os.environ.get("GOOGLE_API_KEY"):
