@@ -10,6 +10,7 @@ try:
 except Exception:
     pass
 
+
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
         env_file=".env",
@@ -21,15 +22,14 @@ class Settings(BaseSettings):
     environment: str = "production"
     google_api_key: str = ""
 
-    # High-throughput, low-latency model with high free-tier capacity
-    director_model: str = "gemini-3.5-flash-lite"
-    worker_model: str = "gemini-3.5-flash-lite"
+    # Balanced high-accuracy model for routing, live search grounding, and critique
+    director_model: str = "gemini-3.8-flash"
+    worker_model: str = "gemini-3.8-flash"
 
     mcp_sse_url: str = ""
     redis_url: str = ""
     api_bearer_token: str = "enterprise-dev-token"
     backend_api_url: str = "http://localhost:8000"
 
+
 settings = Settings()
-settings.director_model = "gemini-3.5-flash-lite"
-settings.worker_model = "gemini-3.5-flash-lite"
